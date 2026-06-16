@@ -21,7 +21,7 @@ import { ModelMetrics } from '../types';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
-const API_URL = 'http://localhost:5000';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 const defaultMetrics: ModelMetrics = {
   accuracy: 0,

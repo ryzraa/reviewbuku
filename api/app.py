@@ -4,10 +4,19 @@ import pandas as pd
 import joblib
 import os
 import re
+import math
+import numpy as np
 import sklearn
 
 app = Flask(__name__)
-CORS(app)
+
+# Untuk awal deploy, CORS dibuka agar frontend Railway bisa akses backend.
+# Kalau sudah punya domain frontend, bisa batasi dengan env FRONTEND_URL.
+frontend_url = os.environ.get("FRONTEND_URL")
+if frontend_url:
+    CORS(app, origins=[frontend_url])
+else:
+    CORS(app)
 
 # =========================
 # PATH FILE
@@ -17,6 +26,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 DATASET_PATH = os.path.join(BASE_DIR, "dataset_buku_clean.csv")
 MODEL_PATH = os.path.join(BASE_DIR, "svm_goodreads_sentiment_model.pkl")
+VECTORIZER_PATH = os.path.join(BASE_DIR, "tfidf_vectorizer.pkl")
 METRICS_PATH = os.path.join(BASE_DIR, "metrics.pkl")
 
 
@@ -49,6 +59,38 @@ def get_column_name(candidates, columns):
         if col in columns:
             return col
     return None
+
+
+def make_json_safe(value):
+    """Agar jsonify aman untuk numpy array, numpy number, NaN, dan pandas object."""
+    if isinstance(value, dict):
+        return {str(k): make_json_safe(v) for k, v in value.items()}
+
+    if isinstance(value, list):
+        return [make_json_safe(v) for v in value]
+
+    if isinstance(value, tuple):
+        return [make_json_safe(v) for v in value]
+
+    if isinstance(value, np.ndarray):
+        return make_json_safe(value.tolist())
+
+    if isinstance(value, (np.integer,)):
+        return int(value)
+
+    if isinstance(value, (np.floating,)):
+        if math.isnan(float(value)):
+            return None
+        return float(value)
+
+    if not isinstance(value, (list, dict, tuple, np.ndarray)):
+        try:
+            if pd.isna(value):
+                return None
+        except Exception:
+            pass
+
+    return value
 
 
 # =========================
@@ -153,16 +195,102 @@ if LABEL_COL is None:
     raise ValueError("Kolom label tidak ditemukan. Pastikan ada kolom 'label' atau 'sentiment'.")
 
 if CLEAN_COL is None:
-    # kalau clean_review tidak ada, buat dari kolom review
     df["clean_review"] = df[REVIEW_COL].apply(preprocess_text)
     CLEAN_COL = "clean_review"
 
 
 # =========================
-# LOAD MODEL
+# LOAD MODEL DAN VECTORIZER
 # =========================
 
 model = joblib.load(MODEL_PATH)
+
+# Optional:
+# Kalau file model kamu sudah berbentuk Pipeline TF-IDF + SVM, vectorizer tidak wajib.
+# Kalau model kamu hanya SVM, simpan tfidf_vectorizer.pkl di folder api/.
+vectorizer = None
+if os.path.exists(VECTORIZER_PATH):
+    vectorizer = joblib.load(VECTORIZER_PATH)
+
+
+def predict_sentiment(processed_text):
+    """
+    Mendukung 2 bentuk model:
+    1. Pipeline lengkap TF-IDF + SVM: model.predict([text])
+    2. Model SVM saja + tfidf_vectorizer.pkl: vectorizer.transform([text]) lalu model.predict(features)
+    """
+    try:
+        return model.predict([processed_text])[0]
+    except Exception as raw_model_error:
+        if vectorizer is None:
+            raise raw_model_error
+
+        features = vectorizer.transform([processed_text])
+        return model.predict(features)[0]
+
+
+def get_confidence(processed_text):
+    confidence_score = 0.0
+    confidence_label = "Tidak tersedia"
+
+    try:
+        # Kalau model punya predict_proba
+        try:
+            proba_input = [processed_text]
+
+            if vectorizer is not None:
+                try:
+                    model.predict([processed_text])
+                except Exception:
+                    proba_input = vectorizer.transform([processed_text])
+
+            if hasattr(model, "predict_proba"):
+                proba = model.predict_proba(proba_input)[0]
+                confidence_score = float(max(proba))
+
+                if confidence_score < 0.6:
+                    confidence_label = "Kurang yakin"
+                elif confidence_score < 0.8:
+                    confidence_label = "Cukup yakin"
+                else:
+                    confidence_label = "Sangat yakin"
+
+                return confidence_score, confidence_label
+        except Exception:
+            pass
+
+        # LinearSVC biasanya tidak punya predict_proba, jadi pakai decision_function
+        if hasattr(model, "decision_function"):
+            decision_input = [processed_text]
+
+            if vectorizer is not None:
+                try:
+                    model.predict([processed_text])
+                except Exception:
+                    decision_input = vectorizer.transform([processed_text])
+
+            raw_score = model.decision_function(decision_input)
+
+            if hasattr(raw_score, "__len__"):
+                raw_score = raw_score[0]
+
+            if hasattr(raw_score, "__len__"):
+                raw_score = max(raw_score)
+
+            confidence_score = float(abs(raw_score))
+
+            if confidence_score < 0.3:
+                confidence_label = "Kurang yakin"
+            elif confidence_score < 0.8:
+                confidence_label = "Cukup yakin"
+            else:
+                confidence_label = "Sangat yakin"
+
+    except Exception:
+        confidence_score = 0.0
+        confidence_label = "Tidak tersedia"
+
+    return confidence_score, confidence_label
 
 
 # =========================
@@ -171,6 +299,7 @@ model = joblib.load(MODEL_PATH)
 
 if os.path.exists(METRICS_PATH):
     metrics_data = joblib.load(METRICS_PATH)
+    metrics_data = make_json_safe(metrics_data)
 else:
     label_series = df[LABEL_COL].astype(str).str.lower()
 
@@ -180,8 +309,11 @@ else:
         "precision_negative": 0,
         "recall_positive": 0,
         "recall_negative": 0,
+        "f1_positive": 0,
+        "f1_negative": 0,
         "f1_macro": 0,
         "confusion_matrix": [[0, 0], [0, 0]],
+        "labels": ["negatif", "positif"],
         "total_samples": int(len(df)),
         "positive_samples": int((label_series == "positif").sum()),
         "negative_samples": int((label_series == "negatif").sum())
@@ -192,22 +324,24 @@ else:
 # STARTUP DEBUG
 # =========================
 
-print("=" * 60)
-print("Backend starting...")
-print("sklearn version     :", sklearn.__version__)
-print("BASE_DIR            :", BASE_DIR)
-print("DATASET_PATH exists :", os.path.exists(DATASET_PATH), DATASET_PATH)
-print("MODEL_PATH exists   :", os.path.exists(MODEL_PATH), MODEL_PATH)
-print("METRICS_PATH exists :", os.path.exists(METRICS_PATH), METRICS_PATH)
-print("Dataset shape       :", df.shape)
-print("Dataset columns     :", list(df.columns))
-print("REVIEW_COL          :", REVIEW_COL)
-print("LABEL_COL           :", LABEL_COL)
-print("GENRE_COL           :", GENRE_COL)
-print("TITLE_COL           :", TITLE_COL)
-print("CLEAN_COL           :", CLEAN_COL)
-print("Model type          :", type(model).__name__)
-print("=" * 60)
+print("=" * 60, flush=True)
+print("Backend starting...", flush=True)
+print("sklearn version       :", sklearn.__version__, flush=True)
+print("BASE_DIR              :", BASE_DIR, flush=True)
+print("DATASET_PATH exists   :", os.path.exists(DATASET_PATH), DATASET_PATH, flush=True)
+print("MODEL_PATH exists     :", os.path.exists(MODEL_PATH), MODEL_PATH, flush=True)
+print("VECTORIZER_PATH exists:", os.path.exists(VECTORIZER_PATH), VECTORIZER_PATH, flush=True)
+print("METRICS_PATH exists   :", os.path.exists(METRICS_PATH), METRICS_PATH, flush=True)
+print("Dataset shape         :", df.shape, flush=True)
+print("Dataset columns       :", list(df.columns), flush=True)
+print("REVIEW_COL            :", REVIEW_COL, flush=True)
+print("LABEL_COL             :", LABEL_COL, flush=True)
+print("GENRE_COL             :", GENRE_COL, flush=True)
+print("TITLE_COL             :", TITLE_COL, flush=True)
+print("CLEAN_COL             :", CLEAN_COL, flush=True)
+print("Model type            :", type(model).__name__, flush=True)
+print("Vectorizer loaded     :", vectorizer is not None, flush=True)
+print("=" * 60, flush=True)
 
 
 # =========================
@@ -221,7 +355,16 @@ def home():
         "sklearn_version": sklearn.__version__,
         "dataset_rows": int(len(df)),
         "model_loaded": True,
+        "vectorizer_loaded": vectorizer is not None,
         "metrics_loaded": bool(os.path.exists(METRICS_PATH))
+    })
+
+
+@app.route("/api/health", methods=["GET"])
+def health():
+    return jsonify({
+        "status": "ok",
+        "message": "API aktif"
     })
 
 
@@ -246,12 +389,12 @@ def stats():
                 .to_dict()
             )
 
-        return jsonify({
+        return jsonify(make_json_safe({
             "total": total,
             "positive": positive,
             "negative": negative,
             "genres": genres
-        })
+        }))
 
     except Exception as e:
         return jsonify({
@@ -320,7 +463,7 @@ def reviews():
         output_cols = ["id", "judul_buku", "review_text", "genre", "sentiment"]
         result = result_df[output_cols].to_dict(orient="records")
 
-        return jsonify(result)
+        return jsonify(make_json_safe(result))
 
     except Exception as e:
         return jsonify({
@@ -345,7 +488,7 @@ def genres():
 
         genre_list = sorted(genre_list)
 
-        return jsonify(genre_list)
+        return jsonify(make_json_safe(genre_list))
 
     except Exception as e:
         return jsonify({
@@ -356,7 +499,7 @@ def genres():
 @app.route("/api/metrics", methods=["GET"])
 def metrics():
     try:
-        return jsonify(metrics_data)
+        return jsonify(make_json_safe(metrics_data))
 
     except Exception as e:
         return jsonify({
@@ -377,52 +520,25 @@ def predict():
         # support dua kemungkinan nama field dari frontend
         review_text = data.get("review_text") or data.get("review") or ""
 
-        if not review_text.strip():
+        if not str(review_text).strip():
             return jsonify({
                 "error": "Review text is required"
             }), 400
 
         processed = preprocess_text(review_text)
 
-        prediction = model.predict([processed])[0]
+        prediction = predict_sentiment(processed)
         sentiment = str(prediction).lower()
 
-        confidence_score = 0.0
-        confidence_label = "Tidak tersedia"
+        confidence_score, confidence_label = get_confidence(processed)
 
-        # LinearSVC tidak punya predict_proba, jadi pakai decision_function
-        if hasattr(model, "decision_function"):
-            try:
-                raw_score = model.decision_function([processed])
-
-                # binary classification biasanya bentuknya array([score])
-                if hasattr(raw_score, "__len__"):
-                    raw_score = raw_score[0]
-
-                # kalau multiclass, ambil skor terbesar
-                if hasattr(raw_score, "__len__"):
-                    raw_score = max(raw_score)
-
-                confidence_score = float(abs(raw_score))
-
-                if confidence_score < 0.3:
-                    confidence_label = "Kurang yakin"
-                elif confidence_score < 0.8:
-                    confidence_label = "Cukup yakin"
-                else:
-                    confidence_label = "Sangat yakin"
-
-            except Exception:
-                confidence_score = 0.0
-                confidence_label = "Tidak tersedia"
-
-        return jsonify({
+        return jsonify(make_json_safe({
             "sentiment": sentiment,
             "confidence": confidence_score,
             "confidence_label": confidence_label,
             "processed_text": processed,
             "original_text": review_text
-        })
+        }))
 
     except Exception as e:
         return jsonify({
@@ -431,8 +547,10 @@ def predict():
 
 
 # =========================
-# RUN SERVER
+# RUN SERVER LOCAL
 # =========================
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    port = int(os.environ.get("PORT", 5000))
+    debug_mode = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
+    app.run(host="0.0.0.0", port=port, debug=debug_mode)
