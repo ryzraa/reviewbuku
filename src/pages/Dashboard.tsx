@@ -78,7 +78,6 @@ export default function Dashboard() {
     stats.total > 0 ? ((stats.negative / stats.total) * 100).toFixed(1) : '0';
 
   const sortedGenres = Object.entries(stats.genres).sort((a, b) => b[1] - a[1]);
-
   const topGenre = sortedGenres[0];
 
   const sentimentData = {
@@ -115,9 +114,9 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 flex items-center justify-center px-4">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-24 w-24 border-b-4 border-blue-600 mx-auto mb-4"></div>
+          <div className="animate-spin rounded-full h-20 w-20 sm:h-24 sm:w-24 border-b-4 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-600 font-medium">Memuat data dashboard...</p>
         </div>
       </div>
@@ -126,17 +125,17 @@ export default function Dashboard() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 p-8">
-        <div className="max-w-3xl mx-auto bg-white rounded-xl shadow-lg p-8">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 px-4 py-6 sm:px-6 lg:p-8 overflow-x-hidden">
+        <div className="max-w-3xl mx-auto bg-white rounded-xl shadow-lg p-5 sm:p-8">
           <div className="flex items-center gap-3 text-red-600 mb-4">
-            <AlertCircle className="w-7 h-7" />
-            <h1 className="text-2xl font-bold">Gagal Memuat Dashboard</h1>
+            <AlertCircle className="w-7 h-7 flex-shrink-0" />
+            <h1 className="text-xl sm:text-2xl font-bold">Gagal Memuat Dashboard</h1>
           </div>
 
           <p className="text-gray-700 mb-6">{error}</p>
 
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-gray-700 mb-6">
-            Pastikan backend Flask sudah berjalan di <span className="font-semibold">http://localhost:5000</span>.
+          <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-gray-700 mb-6 break-words">
+            Pastikan backend Flask sudah berjalan dan URL API sudah benar.
           </div>
 
           <button
@@ -152,68 +151,58 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 p-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-gray-800 mb-2">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 px-4 py-6 sm:px-6 lg:p-8 overflow-x-hidden">
+      <div className="max-w-7xl mx-auto w-full">
+        <div className="mb-6 sm:mb-8">
+          <h1 className="text-3xl md:text-4xl font-bold text-gray-800 mb-2 leading-tight">
             Dashboard Analisis Sentimen
           </h1>
-          <p className="text-gray-600">
+          <p className="text-gray-600 leading-relaxed">
             Visualisasi distribusi dataset review buku berdasarkan label sentimen dan genre.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-blue-600 hover:shadow-xl transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8">
+          <div className="bg-white rounded-xl shadow-lg p-5 sm:p-6 border-l-4 border-blue-600 hover:shadow-xl transition-shadow">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
                 <p className="text-gray-600 text-sm font-medium">Total Review</p>
-                <p className="text-3xl font-bold text-gray-800 mt-2">
-                  {stats.total}
-                </p>
+                <p className="text-3xl font-bold text-gray-800 mt-2">{stats.total}</p>
               </div>
-              <BookOpen className="w-12 h-12 text-blue-600 opacity-80" />
+              <BookOpen className="w-10 h-10 sm:w-12 sm:h-12 text-blue-600 opacity-80 flex-shrink-0" />
             </div>
           </div>
 
-          <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-green-600 hover:shadow-xl transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
+          <div className="bg-white rounded-xl shadow-lg p-5 sm:p-6 border-l-4 border-green-600 hover:shadow-xl transition-shadow">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
                 <p className="text-gray-600 text-sm font-medium">Review Positif</p>
-                <p className="text-3xl font-bold text-green-600 mt-2">
-                  {stats.positive}
-                </p>
-                <p className="text-sm text-gray-500 mt-1">
-                  {positivePercentage}%
-                </p>
+                <p className="text-3xl font-bold text-green-600 mt-2">{stats.positive}</p>
+                <p className="text-sm text-gray-500 mt-1">{positivePercentage}%</p>
               </div>
-              <TrendingUp className="w-12 h-12 text-green-600 opacity-80" />
+              <TrendingUp className="w-10 h-10 sm:w-12 sm:h-12 text-green-600 opacity-80 flex-shrink-0" />
             </div>
           </div>
 
-          <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-red-600 hover:shadow-xl transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
+          <div className="bg-white rounded-xl shadow-lg p-5 sm:p-6 border-l-4 border-red-600 hover:shadow-xl transition-shadow">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
                 <p className="text-gray-600 text-sm font-medium">Review Negatif</p>
-                <p className="text-3xl font-bold text-red-600 mt-2">
-                  {stats.negative}
-                </p>
-                <p className="text-sm text-gray-500 mt-1">
-                  {negativePercentage}%
-                </p>
+                <p className="text-3xl font-bold text-red-600 mt-2">{stats.negative}</p>
+                <p className="text-sm text-gray-500 mt-1">{negativePercentage}%</p>
               </div>
-              <TrendingDown className="w-12 h-12 text-red-600 opacity-80" />
+              <TrendingDown className="w-10 h-10 sm:w-12 sm:h-12 text-red-600 opacity-80 flex-shrink-0" />
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-          <div className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow">
-            <h2 className="text-2xl font-bold text-gray-800 mb-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 mb-6 sm:mb-8">
+          <div className="bg-white rounded-xl shadow-lg p-5 sm:p-6 hover:shadow-xl transition-shadow min-w-0">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4">
               Distribusi Sentimen
             </h2>
 
-            <div className="h-80 flex items-center justify-center">
+            <div className="h-72 sm:h-80 w-full">
               <Bar
                 data={sentimentData}
                 options={{
@@ -244,12 +233,12 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow">
-            <h2 className="text-2xl font-bold text-gray-800 mb-4">
+          <div className="bg-white rounded-xl shadow-lg p-5 sm:p-6 hover:shadow-xl transition-shadow min-w-0">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4">
               Distribusi Genre
             </h2>
 
-            <div className="h-80 flex items-center justify-center">
+            <div className="h-72 sm:h-80 w-full flex items-center justify-center">
               {Object.keys(stats.genres).length > 0 ? (
                 <Doughnut
                   data={genreData}
@@ -259,6 +248,10 @@ export default function Dashboard() {
                     plugins: {
                       legend: {
                         position: 'bottom',
+                        labels: {
+                          boxWidth: 12,
+                          padding: 12,
+                        },
                       },
                       tooltip: {
                         callbacks: {
@@ -277,64 +270,63 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow">
-          <h2 className="text-2xl font-bold text-gray-800 mb-4">
+        <div className="bg-white rounded-xl shadow-lg p-5 sm:p-6 hover:shadow-xl transition-shadow">
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4">
             Ringkasan Dataset
           </h2>
 
           <div className="space-y-3">
-            <div className="flex items-start space-x-3 p-4 bg-blue-50 rounded-lg">
-              <div className="w-2 h-2 bg-blue-600 rounded-full mt-2"></div>
-              <p className="text-gray-700">
-                Dataset berisi{' '}
-                <span className="font-bold text-blue-600">{stats.total} review</span>{' '}
-                buku yang digunakan untuk analisis sentimen menggunakan model SVM.
-              </p>
-            </div>
+            <SummaryItem color="bg-blue-600" bg="bg-blue-50">
+              Dataset berisi{' '}
+              <span className="font-bold text-blue-600">{stats.total} review</span>{' '}
+              buku yang digunakan untuk analisis sentimen menggunakan model SVM.
+            </SummaryItem>
 
-            <div className="flex items-start space-x-3 p-4 bg-green-50 rounded-lg">
-              <div className="w-2 h-2 bg-green-600 rounded-full mt-2"></div>
-              <p className="text-gray-700">
-                Review positif berjumlah{' '}
-                <span className="font-bold text-green-600">{stats.positive}</span>{' '}
-                atau sekitar{' '}
-                <span className="font-bold text-green-600">{positivePercentage}%</span>{' '}
-                dari total dataset.
-              </p>
-            </div>
+            <SummaryItem color="bg-green-600" bg="bg-green-50">
+              Review positif berjumlah{' '}
+              <span className="font-bold text-green-600">{stats.positive}</span>{' '}
+              atau sekitar{' '}
+              <span className="font-bold text-green-600">{positivePercentage}%</span>{' '}
+              dari total dataset.
+            </SummaryItem>
 
-            <div className="flex items-start space-x-3 p-4 bg-red-50 rounded-lg">
-              <div className="w-2 h-2 bg-red-600 rounded-full mt-2"></div>
-              <p className="text-gray-700">
-                Review negatif berjumlah{' '}
-                <span className="font-bold text-red-600">{stats.negative}</span>{' '}
-                atau sekitar{' '}
-                <span className="font-bold text-red-600">{negativePercentage}%</span>{' '}
-                dari total dataset.
-              </p>
-            </div>
+            <SummaryItem color="bg-red-600" bg="bg-red-50">
+              Review negatif berjumlah{' '}
+              <span className="font-bold text-red-600">{stats.negative}</span>{' '}
+              atau sekitar{' '}
+              <span className="font-bold text-red-600">{negativePercentage}%</span>{' '}
+              dari total dataset.
+            </SummaryItem>
 
             {topGenre && (
-              <div className="flex items-start space-x-3 p-4 bg-purple-50 rounded-lg">
-                <div className="w-2 h-2 bg-purple-600 rounded-full mt-2"></div>
-                <p className="text-gray-700">
-                  Genre dengan jumlah review terbanyak adalah{' '}
-                  <span className="font-bold text-purple-600">{topGenre[0]}</span>{' '}
-                  dengan{' '}
-                  <span className="font-bold">{topGenre[1]} review</span>.
-                </p>
-              </div>
+              <SummaryItem color="bg-purple-600" bg="bg-purple-50">
+                Genre dengan jumlah review terbanyak adalah{' '}
+                <span className="font-bold text-purple-600">{topGenre[0]}</span>{' '}
+                dengan <span className="font-bold">{topGenre[1]} review</span>.
+              </SummaryItem>
             )}
 
-            <div className="flex items-start space-x-3 p-4 bg-yellow-50 rounded-lg">
-              <div className="w-2 h-2 bg-yellow-600 rounded-full mt-2"></div>
-              <p className="text-gray-700">
-                Distribusi ini digunakan sebagai gambaran awal dataset, bukan sebagai penilaian mutlak terhadap kualitas buku.
-              </p>
-            </div>
+            <SummaryItem color="bg-yellow-600" bg="bg-yellow-50">
+              Distribusi ini digunakan sebagai gambaran awal dataset, bukan sebagai penilaian mutlak terhadap kualitas buku.
+            </SummaryItem>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+type SummaryItemProps = {
+  children: React.ReactNode;
+  color: string;
+  bg: string;
+};
+
+function SummaryItem({ children, color, bg }: SummaryItemProps) {
+  return (
+    <div className={`flex items-start gap-3 p-4 ${bg} rounded-lg`}>
+      <div className={`w-2 h-2 ${color} rounded-full mt-2 flex-shrink-0`}></div>
+      <p className="text-gray-700 leading-relaxed">{children}</p>
     </div>
   );
 }
